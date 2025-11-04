@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WasteIQ Demo</title>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <style>
+    body { font-family: sans-serif; margin: 20px; }
+    #map { height: 400px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h2>WasteIQ – AI-Powered Waste Optimization</h2>
+  <input type="file" id="fileInput" />
+  <button onclick="uploadImage()">Detect Waste</button>
+  <p id="result"></p>
+
+  <div id="map"></div>
+  <button onclick="optimizeRoute()">Optimize Route</button>
+
+  <script>
+    const map = L.map('map').setView([17.45, 78.38], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    let markers = [];
+
+    map.on('click', e => {
+      const marker = L.marker(e.latlng).addTo(map);
+      markers.push(e.latlng);
+    });
+
+    async function uploadImage() {
+      const file = document.getElementById('fileInput').files[0];
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("http://127.0.0.1:8000/api/detect", {
+        method: "POST",
+        body: formData
+      });
+      const data = await res.json();
+      document.getElementById("result").innerText =
+        `Detected: ${data.waste_type} (confidence: ${data.confidence})`;
+    }
+
+    async function optimizeRoute() {
+      const res = await fetch("http://127.0.0.1:8000/api/route", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(markers)
+      });
+      const data = await res.json();
+      const route = data.optimized_route;
+      const latlngs = route.map(p => [p.lat, p.lng]);
+      L.polyline(latlngs, { color: 'blue' }).addTo(map);
+    }
+  </script>
+</body>
+</html>
